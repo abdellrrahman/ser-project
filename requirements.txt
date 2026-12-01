@@ -1,0 +1,14 @@
+# Install torch and torchaudio from the CUDA index first, see README.
+torch
+torchaudio
+librosa
+numpy
+pandas
+scikit-learn
+matplotlib
+seaborn
+tqdm
+gradio
+soundfile
+ipykernel
+reportlab

@@ -1,0 +1,19 @@
+# Data and model weights stay out of git (shared via Google Drive instead)
+data/
+outputs/checkpoints/
+
+# Python
+.venv/
+.venv-win/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Secrets and local settings
+.env
+credentials.json
+token.json
+.claude/settings.local.json
+
+# Scratch
+.tmp/
