@@ -63,6 +63,12 @@ uv pip install librosa numpy pandas scikit-learn matplotlib seaborn tqdm gradio 
 
 Status: Linux done (librosa 0.11.0, gradio 6.32.0). Windows done (same versions, plus python-docx).
 
+Notebook tools (to build and run notebooks from the terminal), same command on both systems:
+```
+uv pip install nbformat nbclient
+```
+Status: Windows done (nbformat 5.11.1). Linux pending.
+
 ## 4b. Report tools
 
 Used to generate PDF progress reports. Same command on both systems (venv activated):
