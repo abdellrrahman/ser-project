@@ -1,0 +1,6 @@
+# Store text files with LF in git so Linux and Windows do not fight over line endings
+* text=auto eol=lf
+*.wav binary
+*.npy binary
+*.pt binary
+*.png binary
