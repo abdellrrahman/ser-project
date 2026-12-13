@@ -6,6 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RAW_DIR = ROOT / "data" / "raw"
 PROCESSED_DIR = ROOT / "data" / "processed"
 METADATA_CSV = PROCESSED_DIR / "metadata.csv"
+MELS_NPY = PROCESSED_DIR / "mels.npy"  # row i matches row i of metadata.csv
 CHECKPOINT_DIR = ROOT / "outputs" / "checkpoints"
 FIGURE_DIR = ROOT / "outputs" / "figures"
 LOG_DIR = ROOT / "outputs" / "logs"
