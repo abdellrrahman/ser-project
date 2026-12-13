@@ -18,8 +18,9 @@
 - Scope rule: finish Must Have before touching Nice to Have.
 
 ## Scope
-- Must have: baseline CNN, CNN+LSTM comparison, confusion matrix, Gradio demo, report.
-- Nice to have: augmentation tuning, CREMA-D, pretrained models on Kaggle.
+- Must have: CNN+LSTM (main model), plain CNN as a cheap ablation row, confusion matrix, Gradio demo, report.
+- TA advice: focus on CNN+LSTM; pick the final model by val macro F1; save a resumable checkpoint every epoch; sanity run 2 to 3 epochs before long runs.
+- Nice to have: augmentation tuning, two-stage model (neutral vs other, then emotion) per TA, CREMA-D, pretrained models on Kaggle.
 
 ## Hardware and environment
 - Local machine, NVIDIA GTX 1650 (4 GB VRAM).
@@ -73,12 +74,13 @@ ser-project/
 - Augmentation (train set only): add noise, pitch shift, time shift, SpecAugment masks.
 
 ## Models to compare
-1. Baseline CNN: 4 conv blocks (Conv2d, BatchNorm, ReLU, MaxPool, Dropout), then global average pooling and a linear layer to 8 classes.
-2. CNN + LSTM: CNN blocks reduce frequency axis, then treat time frames as a sequence into a 2 layer BiLSTM, then a linear layer.
+Both share the same CNN front end: 4 conv blocks (Conv2d, BatchNorm, ReLU, MaxPool, Dropout). Blocks 1 and 2 pool freq and time, blocks 3 and 4 pool freq only, output (256, 8 freq, 32 time).
+1. CNN + LSTM (main): average over freq, 32 time steps into a 2 layer BiLSTM, average over time, linear layer to 8 classes.
+2. Plain CNN (ablation): global average pooling, linear layer. Shows what the LSTM adds.
 3. Optional: transfer learning with a pretrained audio model on Kaggle.
 
 ## Training
-- Loss: CrossEntropy. Optimizer: AdamW, lr 1e-3, weight decay 1e-4.
+- Loss: CrossEntropy with class weights (neutral has half the clips). Optimizer: AdamW, lr 1e-3, weight decay 1e-4.
 - Scheduler: ReduceLROnPlateau on val loss.
 - Early stopping, patience 10. Save best checkpoint by val macro F1.
 - Fixed seed (42) for reproducibility.
