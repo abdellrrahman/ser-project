@@ -20,7 +20,8 @@
 ## Scope
 - Must have: CNN+LSTM (main model), plain CNN as a cheap ablation row, confusion matrix, Gradio demo, report.
 - TA advice: focus on CNN+LSTM; pick the final model by val macro F1; save a resumable checkpoint every epoch; sanity run 2 to 3 epochs before long runs.
-- Nice to have: augmentation tuning, two-stage model (neutral vs other, then emotion) per TA, CREMA-D, pretrained models on Kaggle.
+- Nice to have: augmentation tuning, CREMA-D, pretrained models on Kaggle.
+- Imbalance: class weights only. The TA's two-stage model (neutral vs other, then emotion) was considered and not adopted (stage-1 errors cannot be fixed, 1:14 imbalance, no help for calm vs neutral).
 
 ## Hardware and environment
 - Local machine, NVIDIA GTX 1650 (4 GB VRAM).
