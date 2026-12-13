@@ -71,7 +71,10 @@ class CNNLSTM(nn.Module):
     def forward(self, x):
         h = self.cnn(x)                    # (B, 256, 8, 32)
         h = h.mean(dim=2).transpose(1, 2)  # average freq, time first -> (B, 32, 256)
-        h, _ = self.lstm(h)                # (B, 32, 2 * hidden)
+        # cuDNN's LSTM kernels crash the process at exit on our Windows setup
+        # (status C0000409). PyTorch's own LSTM kernels avoid it at a small speed cost.
+        with torch.backends.cudnn.flags(enabled=False):
+            h, _ = self.lstm(h)            # (B, 32, 2 * hidden)
         h = h.mean(dim=1)                  # average over time -> (B, 2 * hidden)
         return self.head(h)
 
