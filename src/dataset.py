@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset
+from torch.utils.data import Dataset, WeightedRandomSampler
 
 try:
     from . import config
@@ -76,6 +76,26 @@ def class_weights(split="train"):
     )
     w = counts.sum() / (config.NUM_CLASSES * counts)
     return torch.tensor(w / w.mean(), dtype=torch.float32)
+
+
+def make_oversampler(labels, seed=config.SEED):
+    """Sampler that draws every class equally often (augmented oversampling).
+
+    Each clip gets weight 1 / (clips in its class), so neutral (72 train clips)
+    is drawn about twice as often as each other emotion (144). Sampling is with
+    replacement and the epoch keeps its usual length, so every class appears
+    about len(labels) / NUM_CLASSES times. Because SERDataset augments on the
+    fly (time shift, SpecAugment), repeated neutral clips differ each time.
+    """
+    labels = np.asarray(labels)
+    counts = np.bincount(labels, minlength=config.NUM_CLASSES)
+    weights = 1.0 / counts[labels]
+    return WeightedRandomSampler(
+        weights=torch.as_tensor(weights, dtype=torch.double),
+        num_samples=len(labels),
+        replacement=True,
+        generator=torch.Generator().manual_seed(seed),
+    )
 
 
 class SERDataset(Dataset):

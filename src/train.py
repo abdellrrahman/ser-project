@@ -4,6 +4,10 @@ Usage:
     python -m src.train --model cnn_lstm              # full run
     python -m src.train --model cnn --epochs 3        # quick sanity run
     python -m src.train --model cnn_lstm --resume     # continue an interrupted run
+    python -m src.train --model cnn_lstm --no-oversample --run-name cnn_lstm_cw  # class weights instead
+
+Class imbalance: by default neutral is oversampled (balanced batches, unweighted
+loss). --no-oversample switches to plain shuffling with a class-weighted loss.
 
 Every epoch:
   - logs train/val loss, accuracy, val macro F1 to outputs/logs/<run>.csv
@@ -23,7 +27,7 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from . import config
-from .dataset import SERDataset, class_weights
+from .dataset import SERDataset, class_weights, make_oversampler
 from .models import build_model, count_params
 
 
@@ -97,12 +101,21 @@ def train(args):
     last_path = config.CHECKPOINT_DIR / f"{run}_last.pt"
     best_path = config.CHECKPOINT_DIR / f"{run}_best.pt"
 
-    train_loader = DataLoader(SERDataset("train", augment=not args.no_augment),
-                              batch_size=args.batch_size, shuffle=True)
+    train_ds = SERDataset("train", augment=not args.no_augment)
+    oversample = not args.no_oversample
+    if oversample:
+        # Augmented oversampling: balanced batches, so the loss is left unweighted
+        # (adding class weights on top would count neutral twice).
+        train_loader = DataLoader(train_ds, batch_size=args.batch_size,
+                                  sampler=make_oversampler(train_ds.labels, config.SEED))
+        weight = None
+    else:
+        train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True)
+        weight = class_weights().to(device)
     val_loader = DataLoader(SERDataset("val"), batch_size=64)
 
     model = build_model(args.model).to(device)
-    loss_fn = nn.CrossEntropyLoss(weight=class_weights().to(device))
+    loss_fn = nn.CrossEntropyLoss(weight=weight)
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=config.WEIGHT_DECAY)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=4)
 
@@ -117,7 +130,8 @@ def train(args):
         print(f"Resumed {run} from epoch {ckpt['epoch']} (best val F1 {best_f1:.3f})")
 
     print(f"{run}: {args.model}, {count_params(model):,} params, device {device}, "
-          f"train {len(train_loader.dataset)}, val {len(val_loader.dataset)}")
+          f"train {len(train_loader.dataset)}, val {len(val_loader.dataset)}, "
+          f"imbalance: {'oversampling' if oversample else 'class-weighted loss'}")
 
     for epoch in range(start_epoch, args.epochs + 1):
         t0 = time.time()
@@ -161,6 +175,8 @@ def parse_args():
     p.add_argument("--batch-size", type=int, default=config.BATCH_SIZE)
     p.add_argument("--lr", type=float, default=config.LR)
     p.add_argument("--no-augment", action="store_true", help="turn off time shift and SpecAugment")
+    p.add_argument("--no-oversample", action="store_true",
+                   help="use shuffling + class-weighted loss instead of oversampling neutral")
     p.add_argument("--resume", action="store_true", help="continue from <run>_last.pt")
     p.add_argument("--run-name", help="name for logs and checkpoints (default: model name)")
     return p.parse_args()
