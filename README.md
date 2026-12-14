@@ -10,7 +10,8 @@ Emotions: neutral, calm, happy, sad, angry, fearful, disgust, surprised.
 |---|---|
 | Setup, EDA, features and cache | Done |
 | Dataset class, CNN and CNN+LSTM models, training script | Done, only short test runs so far |
-| Full training runs, `evaluate.py`, results table | Next |
+| `evaluate.py` and `evaluate.ipynb` (accuracy, macro F1, per-class report, confusion matrix) | Done |
+| Full training runs on the final settings, results table | Next |
 | Gradio demo (`app/demo.py`) | Not started |
 
 See `report/progress_report_2.pdf` for the full status.
@@ -69,6 +70,8 @@ python -m src.train --model cnn --epochs 3           # quick sanity run, under a
 python -m src.train --model cnn_lstm                 # full run of the main model
 python -m src.train --model cnn                      # full run of the ablation
 python -m src.train --model cnn_lstm --resume        # continue an interrupted run
+python -m src.evaluate --runs cnn_lstm cnn           # val split: table, per-class recall, confusion matrices
+python -m src.evaluate --runs cnn_lstm cnn --split test   # final numbers, run once at the end
 ```
 
 Useful flags: `--epochs`, `--batch-size`, `--lr`, `--no-augment`, `--run-name`.
@@ -90,7 +93,7 @@ src/
   features.py    audio to mel spectrogram, augmentation, caching
   models.py      CNN and CNN+LSTM
   train.py       training loop, early stopping, checkpoints, logs
-  evaluate.py    (next) test accuracy, macro F1, confusion matrix
+  evaluate.py    accuracy, macro F1, per-class report, confusion matrix
 app/
   demo.py        (planned) Gradio demo with microphone input
 notebooks/
