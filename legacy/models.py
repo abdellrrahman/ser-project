@@ -1,4 +1,6 @@
-"""Two models that share the same CNN front end.
+"""Old models, trained from scratch. Kept as the comparison for src/wavlm.py.
+
+Both share the same CNN front end.
 
 Input: (batch, 1, 128 mels, 130 frames).
 CNN front end: 4 blocks of Conv2d, BatchNorm, ReLU, MaxPool, Dropout.
@@ -7,7 +9,7 @@ CNN front end: 4 blocks of Conv2d, BatchNorm, ReLU, MaxPool, Dropout.
 
 - CNNBaseline: average over frequency and time, then a linear layer. (ablation)
 - CNNLSTM:     average over frequency, read the 32 time steps with a 2 layer
-               BiLSTM, average its outputs over time, then a linear layer. (main model)
+               BiLSTM, average its outputs over time, then a linear layer.
 
 The only difference is how the 32 time steps are combined, so the comparison
 shows exactly what the LSTM adds.
@@ -15,10 +17,8 @@ shows exactly what the LSTM adds.
 import torch
 from torch import nn
 
-try:
-    from . import config
-except ImportError:
-    import config
+from src import config
+from src.training import count_params
 
 CHANNELS = (32, 64, 128, 256)
 POOLS = ((2, 2), (2, 2), (2, 1), (2, 1))  # (freq, time)
@@ -86,10 +86,6 @@ def build_model(name, **kwargs):
     if name not in MODELS:
         raise ValueError(f"Unknown model {name!r}, choose from {list(MODELS)}")
     return MODELS[name](**kwargs)
-
-
-def count_params(model):
-    return sum(p.numel() for p in model.parameters() if p.requires_grad)
 
 
 if __name__ == "__main__":
