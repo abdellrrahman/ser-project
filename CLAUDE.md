@@ -18,9 +18,9 @@
 - Scope rule: finish Must Have before touching Nice to Have.
 
 ## Scope
-- Must have: CNN+LSTM (main model), plain CNN as a cheap ablation row, confusion matrix, Gradio demo, report.
-- TA advice: focus on CNN+LSTM; pick the final model by val macro F1; save a resumable checkpoint every epoch; sanity run 2 to 3 epochs before long runs.
-- Nice to have: augmentation tuning, CREMA-D, pretrained models on Kaggle.
+- Must have: frozen WavLM Large + our own classifier (main model), CNN+LSTM and plain CNN trained from scratch as comparison rows, confusion matrix, Gradio demo, report.
+- TA advice: try CNN+LSTM first, look at how others train their models and do something similar. On 2026-12-15 the TA approved a pretrained model with our own classifier on top. Pick the final model by val macro F1; save a resumable checkpoint every epoch; sanity run 2 to 3 epochs before long runs.
+- Nice to have: CREMA-D, fine-tuning a pretrained model on Kaggle. Do not spend more time tuning the from-scratch models.
 - Imbalance: class weights only. The TA's two-stage model (neutral vs other, then emotion) was considered and not adopted (stage-1 errors cannot be fixed, 1:14 imbalance, no help for calm vs neutral).
 
 ## Hardware and environment
@@ -28,7 +28,8 @@
 - Python 3.11, virtual env in `.venv`.
 - PyTorch with CUDA. Verify with `python -c "import torch; print(torch.cuda.is_available())"`.
 - Keep VRAM use under 3.5 GB. Start batch size at 32, drop to 16 on OOM.
-- Heavy experiments (wav2vec2 or large models) go to Kaggle notebooks (free T4/P100), not local.
+- Frozen WavLM Large runs locally (about 2 min for all clips, 1.4 GB VRAM). Use 32-bit floats: 16-bit autocast gave NaN features.
+- Fine-tuning large models goes to Kaggle notebooks (free T4/P100), not local.
 
 ## Dataset
 - RAVDESS speech audio: https://zenodo.org/records/1188976 (file `Audio_Speech_Actors_01-24.zip`).
@@ -49,12 +50,17 @@ ser-project/
     raw/            # unzipped RAVDESS, never edited
     processed/      # cached mel spectrograms (.npy) + metadata.csv
   src/
+    wavlm.py        # main model: WavLM features, our classifier, its training
     config.py       # paths, sample rate, n_mels, seed, hyperparameters
-    dataset.py      # parse filenames, build metadata, PyTorch Dataset
-    features.py     # audio loading, trimming, mel spectrogram, augmentation
-    models.py       # CNN and CNN+LSTM
-    train.py        # training loop, early stopping, checkpointing
+    dataset.py      # parse filenames, build metadata, class weights
+    training.py     # training helpers shared with legacy/
     evaluate.py     # accuracy, macro F1, confusion matrix, per-class report
+  legacy/           # old from-scratch models, comparison only. src/ must not depend on it (evaluate.py loads it only to score the old runs)
+    models.py       # CNN and CNN+LSTM
+    train.py        # their training loop, early stopping, checkpointing
+    features.py     # mel spectrogram, augmentation
+    mel_dataset.py  # PyTorch Dataset of cached mel spectrograms
+    notebooks/
   app/
     demo.py         # Gradio app with microphone input
   notebooks/
@@ -66,7 +72,7 @@ ser-project/
   report/
 ```
 
-## Feature settings
+## Feature settings (legacy CNN models only)
 - Sample rate 22050 Hz, mono.
 - Trim silence, pad or crop to 3 seconds.
 - Mel spectrogram: n_mels 128, n_fft 2048, hop_length 512, convert to dB.
@@ -75,10 +81,11 @@ ser-project/
 - Augmentation (train set only): add noise, pitch shift, time shift, SpecAugment masks.
 
 ## Models to compare
-Both share the same CNN front end: 4 conv blocks (Conv2d, BatchNorm, ReLU, MaxPool, Dropout). Blocks 1 and 2 pool freq and time, blocks 3 and 4 pool freq only, output (256, 8 freq, 32 time).
-1. CNN + LSTM (main): average over freq, 32 time steps into a 2 layer BiLSTM, average over time, linear layer to 8 classes.
+Main model (`src/wavlm.py`): audio at 16 kHz, trim silence, frozen WavLM Large, mean and std over time for each of the 24 layers, learned weighted average of the layers, 2 layer classifier. Only the classifier is trained. Features are cached in `data/processed/wavlm_large.npy`.
+
+Comparison models (`legacy/`), trained from scratch on mel spectrograms. Both share the same CNN front end: 4 conv blocks (Conv2d, BatchNorm, ReLU, MaxPool, Dropout). Blocks 1 and 2 pool freq and time, blocks 3 and 4 pool freq only, output (256, 8 freq, 32 time).
+1. CNN + LSTM: average over freq, 32 time steps into a 2 layer BiLSTM, average over time, linear layer to 8 classes.
 2. Plain CNN (ablation): global average pooling, linear layer. Shows what the LSTM adds.
-3. Optional: transfer learning with a pretrained audio model on Kaggle.
 
 ## Training
 - Loss: CrossEntropy with class weights (neutral has half the clips). Optimizer: AdamW, lr 1e-3, weight decay 1e-4.
