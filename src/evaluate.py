@@ -1,8 +1,8 @@
 """Evaluate trained models: accuracy, macro F1, per-class report, confusion matrix.
 
 Usage:
-    python -m src.evaluate --runs cnn_lstm cnn                 # val split (default)
-    python -m src.evaluate --runs cnn_lstm cnn --split test    # final numbers, run once
+    python -m src.evaluate --runs wavlm cnn_lstm cnn                 # val split (default)
+    python -m src.evaluate --runs wavlm cnn_lstm cnn --split test    # final numbers, run once
 
 Loads outputs/checkpoints/<run>_best.pt for each run, predicts the chosen split,
 prints a comparison table, the per-class recall and the most confused emotion pairs,
@@ -19,14 +19,8 @@ import torch
 from sklearn.metrics import accuracy_score, confusion_matrix, f1_score, precision_recall_fscore_support
 from torch.utils.data import DataLoader
 
-try:
-    from . import config
-    from .dataset import SERDataset
-    from .models import build_model
-except ImportError:  # allows import from a notebook with src on sys.path
-    import config
-    from dataset import SERDataset
-    from models import build_model
+from . import config
+from .wavlm import WavLMHead, load_split
 
 
 def predict(run, split="val", device=None):
@@ -34,13 +28,18 @@ def predict(run, split="val", device=None):
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     path = config.CHECKPOINT_DIR / f"{run}_best.pt"
     if not path.exists():
-        raise FileNotFoundError(f"{path} not found. Train it first: python -m src.train --model <name> --run-name {run}")
+        raise FileNotFoundError(f"{path} not found. Train it first, see the Run section of README.md")
     ckpt = torch.load(path, map_location=device, weights_only=False)
-    model = build_model(ckpt["model_name"]).to(device)
+    if ckpt["model_name"] == "wavlm":  # our classifier on cached WavLM features
+        model, data = WavLMHead(), load_split(split)
+    else:                              # old CNN models on cached mel spectrograms
+        from legacy.mel_dataset import SERDataset
+        from legacy.models import build_model
+        model, data = build_model(ckpt["model_name"]), SERDataset(split)
     model.load_state_dict(ckpt["model"])
-    model.eval()
+    model.to(device).eval()
 
-    loader = DataLoader(SERDataset(split), batch_size=64)
+    loader = DataLoader(data, batch_size=64)
     preds, labels = [], []
     with torch.no_grad():
         for x, y in loader:
@@ -116,7 +115,7 @@ def main():
     import matplotlib.pyplot as plt
 
     p = argparse.ArgumentParser()
-    p.add_argument("--runs", nargs="+", default=["cnn_lstm", "cnn"], help="run names (checkpoint prefixes)")
+    p.add_argument("--runs", nargs="+", default=["wavlm", "cnn_lstm", "cnn"], help="run names (checkpoint prefixes)")
     p.add_argument("--split", choices=["val", "test"], default="val")
     args = p.parse_args()
     if args.split == "test":

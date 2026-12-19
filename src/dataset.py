@@ -8,14 +8,11 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.utils.data import Dataset
 
 try:
     from . import config
-    from .features import spec_augment, time_shift
 except ImportError:  # allows `python src/dataset.py`
     import config
-    from features import spec_augment, time_shift
 
 
 def parse_filename(path):
@@ -76,33 +73,6 @@ def class_weights(split="train"):
     )
     w = counts.sum() / (config.NUM_CLASSES * counts)
     return torch.tensor(w / w.mean(), dtype=torch.float32)
-
-
-class SERDataset(Dataset):
-    """Cached mel spectrograms for one split. Item: (tensor (1, 128, 130), label).
-
-    augment=True applies time shift and SpecAugment on the fly (train set only).
-    """
-
-    def __init__(self, split, augment=False, seed=config.SEED):
-        rows = load_metadata()
-        idx = [i for i, r in enumerate(rows) if r["split"] == split]
-        if not idx:
-            raise ValueError(f"No rows for split {split!r}")
-        self.mels = np.load(config.MELS_NPY)[idx]
-        self.labels = np.array([int(rows[i]["emotion_id"]) for i in idx])
-        self.augment = augment
-        self.rng = np.random.default_rng(seed)
-
-    def __len__(self):
-        return len(self.labels)
-
-    def __getitem__(self, i):
-        spec = self.mels[i]
-        if self.augment:
-            spec = spec_augment(time_shift(spec, self.rng), self.rng)
-        x = torch.from_numpy(np.ascontiguousarray(spec)).unsqueeze(0)  # add channel dim
-        return x, int(self.labels[i])
 
 
 if __name__ == "__main__":

@@ -1,11 +1,13 @@
 """Audio loading, mel spectrogram features, augmentation, and caching.
 
-Pipeline for one clip (same for training and the demo):
+Input of the old CNN models only. The main model uses src/wavlm.py instead.
+
+Pipeline for one clip:
     load (22050 Hz mono) -> trim silence -> pad or crop to 3 s
     -> mel spectrogram (128 bands) -> dB -> normalize (mean 0, std 1)
 Output shape: (N_MELS, N_FRAMES) = (128, 130).
 
-Run `python src/features.py` to cache every clip in metadata.csv into mels.npy.
+Run `python -m legacy.features` to cache every clip in metadata.csv into mels.npy.
 """
 import csv
 import time
@@ -13,10 +15,7 @@ import time
 import librosa
 import numpy as np
 
-try:
-    from . import config
-except ImportError:  # allows `python src/features.py`
-    import config
+from src import config
 
 N_FRAMES = 1 + config.NUM_SAMPLES // config.HOP_LENGTH  # 130 frames for 3 s
 
@@ -60,7 +59,7 @@ def normalize(spec, eps=1e-6):
 
 
 def wave_to_features(y):
-    """Raw waveform to model input. Use this in the demo too."""
+    """Raw waveform to model input."""
     y = fix_length(trim_silence(y))
     return normalize(mel_spectrogram(y)).astype(np.float32)
 
