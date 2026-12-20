@@ -13,6 +13,9 @@ CNN front end: 4 blocks of Conv2d, BatchNorm, ReLU, MaxPool, Dropout.
 
 The only difference is how the 32 time steps are combined, so the comparison
 shows exactly what the LSTM adds.
+
+- RNNOnly:     no CNN. The same kind of BiLSTM reads the 130 mel frames directly,
+               so the comparison with CNNLSTM shows what the CNN front end adds.
 """
 import torch
 from torch import nn
@@ -79,7 +82,26 @@ class CNNLSTM(nn.Module):
         return self.head(h)
 
 
-MODELS = {"cnn": CNNBaseline, "cnn_lstm": CNNLSTM}
+class RNNOnly(nn.Module):
+    """No CNN: a 2 layer BiLSTM reads the mel spectrogram frame by frame (same LSTM settings as CNNLSTM)."""
+
+    def __init__(self, num_classes=config.NUM_CLASSES, dropout=0.2, head_dropout=0.3,
+                 hidden=128, layers=2):
+        super().__init__()
+        self.lstm = nn.LSTM(
+            input_size=config.N_MELS, hidden_size=hidden, num_layers=layers,
+            batch_first=True, bidirectional=True, dropout=dropout,
+        )
+        self.head = nn.Sequential(nn.Dropout(head_dropout), nn.Linear(2 * hidden, num_classes))
+
+    def forward(self, x):                      # (B, 1, 128 mels, 130 frames)
+        h = x.squeeze(1).transpose(1, 2)       # time first -> (B, 130, 128)
+        with torch.backends.cudnn.flags(enabled=False):  # same cuDNN crash workaround as CNNLSTM
+            h, _ = self.lstm(h)                # (B, 130, 2 * hidden)
+        return self.head(h.mean(dim=1))        # average over time, then logits
+
+
+MODELS = {"cnn": CNNBaseline, "cnn_lstm": CNNLSTM, "rnn": RNNOnly}
 
 
 def build_model(name, **kwargs):

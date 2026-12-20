@@ -120,9 +120,32 @@ def cache_all(metadata_csv=config.METADATA_CSV, out_npy=config.MELS_NPY):
     return mels
 
 
+CREMA_MELS_NPY = config.PROCESSED_DIR / "mels_crema.npy"  # row i matches src.crema.clips()[i]
+
+
+def cache_crema(out_npy=CREMA_MELS_NPY):
+    """Mel spectrograms of every downloaded CREMA-D clip (python -m src.crema download first)."""
+    from tqdm import tqdm
+
+    from src.crema import N_CLIPS, clips
+
+    rows = clips()
+    if len(rows) != N_CLIPS:
+        raise ValueError(f"{len(rows)} clips in {config.CREMA_DIR}, expected {N_CLIPS}. Run python -m src.crema download")
+    mels = np.zeros((len(rows), config.N_MELS, N_FRAMES), dtype=np.float32)
+    for i, (path, _, _) in enumerate(tqdm(rows, desc="CREMA-D mels", mininterval=10)):
+        mels[i] = extract_features(path)
+    np.save(out_npy, mels)
+    return mels
+
+
 if __name__ == "__main__":
+    import sys
+
     t0 = time.time()
-    mels = cache_all()
-    print(f"Saved {mels.shape} {mels.dtype} to {config.MELS_NPY} in {time.time() - t0:.0f} s")
-    print(f"Size on disk: {config.MELS_NPY.stat().st_size / 1e6:.1f} MB")
+    crema_only = sys.argv[1:] == ["crema"]  # python -m legacy.features crema
+    out = CREMA_MELS_NPY if crema_only else config.MELS_NPY
+    mels = cache_crema() if crema_only else cache_all()
+    print(f"Saved {mels.shape} {mels.dtype} to {out} in {time.time() - t0:.0f} s")
+    print(f"Size on disk: {out.stat().st_size / 1e6:.1f} MB")
     print(f"Mean {mels.mean():.3f}, std {mels.std():.3f}, any NaN: {np.isnan(mels).any()}")
