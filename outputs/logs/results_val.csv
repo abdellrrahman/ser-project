@@ -1,4 +1,9 @@
 run,model,best epoch,accuracy,macro F1
+wavlm_crema,wavlm,30,0.806,0.808
 wavlm,wavlm,11,0.778,0.788
-cnn_lstm,cnn_lstm,34,0.517,0.482
+cnn_crema,cnn,24,0.467,0.344
+cnn_lstm_crema,cnn_lstm,42,0.561,0.516
+rnn_crema,rnn,44,0.456,0.42
 cnn,cnn,38,0.55,0.524
+cnn_lstm,cnn_lstm,34,0.517,0.482
+rnn,rnn,17,0.478,0.478

@@ -65,14 +65,16 @@ def load_metadata(csv_path=config.METADATA_CSV):
         return list(csv.DictReader(fh))
 
 
-def class_weights(split="train"):
-    """Inverse frequency weights for CrossEntropyLoss, mean 1. Neutral gets about 2x."""
-    counts = np.bincount(
-        [int(r["emotion_id"]) for r in load_metadata() if r["split"] == split],
-        minlength=config.NUM_CLASSES,
-    )
+def weights_from_labels(labels):
+    """Inverse frequency weights for CrossEntropyLoss, mean 1. Rare classes get a larger weight."""
+    counts = np.bincount(labels, minlength=config.NUM_CLASSES)
     w = counts.sum() / (config.NUM_CLASSES * counts)
     return torch.tensor(w / w.mean(), dtype=torch.float32)
+
+
+def class_weights(split="train"):
+    """Weights for one split of RAVDESS. Neutral gets about 2x."""
+    return weights_from_labels([int(r["emotion_id"]) for r in load_metadata() if r["split"] == split])
 
 
 if __name__ == "__main__":
