@@ -5,6 +5,7 @@ audio -> WavLM (already trained, never changed) -> features -> classifier (we tr
 Usage:
     python -m src.wavlm cache                 # once: turn all 1440 clips into features (GPU, about 2 min)
     python -m src.wavlm train                 # train the classifier on the cached features (seconds)
+    python -m src.wavlm train --crema --run-name wavlm_crema   # same, with CREMA-D clips added to train
     python -m src.evaluate --runs wavlm       # score it on the val split
 
 WavLM is frozen, so a clip always gives the same features. That is why we compute
@@ -21,7 +22,7 @@ from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from . import config
-from .dataset import class_weights, load_metadata
+from .dataset import load_metadata, weights_from_labels
 from .training import count_params, plot_history, run_epoch, save_history, set_seed
 
 SAMPLE_RATE = 16000  # WavLM was trained on 16 kHz audio
@@ -120,12 +121,17 @@ def train(args):
         d.mkdir(parents=True, exist_ok=True)
     best_path = config.CHECKPOINT_DIR / f"{args.run_name}_best.pt"
 
-    train_set, val_set = load_split("train"), load_split("val")
+    train_set, val_set = load_split("train"), load_split("val")  # val stays RAVDESS, so runs compare with each other
+    if args.crema:  # extra training clips only, see src/crema.py
+        from .crema import load_split as load_crema
+        extra = load_crema("train")
+        train_set = TensorDataset(torch.cat([train_set.tensors[0], extra.tensors[0]]),
+                                  torch.cat([train_set.tensors[1], extra.tensors[1]]))
     model = WavLMHead().to(device)
     model.fit_scaler(train_set.tensors[0])  # train clips only, never val or test
     train_loader = DataLoader(train_set, batch_size=config.BATCH_SIZE, shuffle=True)
     val_loader = DataLoader(val_set, batch_size=64)
-    loss_fn = nn.CrossEntropyLoss(weight=class_weights().to(device))
+    loss_fn = nn.CrossEntropyLoss(weight=weights_from_labels(train_set.tensors[1].numpy()).to(device))
     optimizer = torch.optim.AdamW(model.parameters(), lr=config.LR, weight_decay=HEAD_WEIGHT_DECAY)
     print(f"{args.run_name}: {count_params(model):,} trainable params, train {len(train_set)}, val {len(val_set)}")
 
@@ -157,5 +163,6 @@ if __name__ == "__main__":
     p.add_argument("step", choices=["cache", "train"])
     p.add_argument("--seed", type=int, default=config.SEED)
     p.add_argument("--run-name", default="wavlm")
+    p.add_argument("--crema", action="store_true", help="also train on the CREMA-D clips (python -m src.crema first)")
     args = p.parse_args()
     cache_all() if args.step == "cache" else train(args)
