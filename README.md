@@ -86,9 +86,12 @@ python -m src.wavlm train                            # main model: train our cla
 python -m legacy.train --model cnn --epochs 3        # quick sanity run, under a minute
 python -m legacy.train --model cnn_lstm              # full run of the CNN+LSTM
 python -m legacy.train --model cnn                   # full run of the plain CNN
+python -m legacy.train --model rnn                   # full run of the RNN only (BiLSTM on mel frames, no CNN)
+python -m legacy.features crema                      # once: mel spectrograms of CREMA-D (after python -m src.crema download)
+python -m legacy.train --model cnn_lstm --crema      # same models with CREMA-D added to train, saved as <model>_crema
 python -m legacy.train --model cnn_lstm --resume     # continue an interrupted run
-python -m src.evaluate --runs wavlm cnn_lstm cnn     # val split: table, per-class recall, confusion matrices
-python -m src.evaluate --runs wavlm cnn_lstm cnn --split test   # final numbers, run once at the end
+python -m src.evaluate --runs wavlm cnn_lstm cnn rnn     # val split: table, per-class recall, confusion matrices
+python -m src.evaluate --runs wavlm cnn_lstm cnn rnn --split test   # final numbers, run once at the end
 ```
 
 Useful flags for `legacy.train`: `--epochs`, `--batch-size`, `--lr`, `--no-augment`, `--run-name`.

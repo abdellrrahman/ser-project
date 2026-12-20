@@ -83,9 +83,10 @@ ser-project/
 ## Models to compare
 Main model (`src/wavlm.py`): audio at 16 kHz, trim silence, frozen WavLM Large, mean and std over time for each of the 24 layers, learned weighted average of the layers, 2 layer classifier. Only the classifier is trained. Features are cached in `data/processed/wavlm_large.npy`.
 
-Comparison models (`legacy/`), trained from scratch on mel spectrograms. Both share the same CNN front end: 4 conv blocks (Conv2d, BatchNorm, ReLU, MaxPool, Dropout). Blocks 1 and 2 pool freq and time, blocks 3 and 4 pool freq only, output (256, 8 freq, 32 time).
+Comparison models (`legacy/`), trained from scratch on mel spectrograms. The first two share the same CNN front end: 4 conv blocks (Conv2d, BatchNorm, ReLU, MaxPool, Dropout). Blocks 1 and 2 pool freq and time, blocks 3 and 4 pool freq only, output (256, 8 freq, 32 time).
 1. CNN + LSTM: average over freq, 32 time steps into a 2 layer BiLSTM, average over time, linear layer to 8 classes.
 2. Plain CNN (ablation): global average pooling, linear layer. Shows what the LSTM adds.
+3. RNN only (ablation): no CNN, a 2 layer BiLSTM reads the 130 mel frames directly. Answers the TA's question about RNNs and shows what the CNN front end adds.
 
 ## Training
 - Loss: CrossEntropy with class weights (neutral has half the clips). Optimizer: AdamW, lr 1e-3, weight decay 1e-4.

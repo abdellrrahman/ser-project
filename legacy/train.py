@@ -1,9 +1,10 @@
-"""Train one of the old models (CNN or CNN+LSTM) on the cached mel spectrograms.
+"""Train one of the old models (CNN, CNN+LSTM or RNN) on the cached mel spectrograms.
 
 Usage:
     python -m legacy.train --model cnn_lstm              # full run
     python -m legacy.train --model cnn --epochs 3        # quick sanity run
     python -m legacy.train --model cnn_lstm --resume     # continue an interrupted run
+    python -m legacy.train --model rnn --crema           # RAVDESS + CREMA-D train clips, saved as rnn_crema
 
 Every epoch:
   - logs train/val loss, accuracy, val macro F1 to outputs/logs/<run>.csv
@@ -19,28 +20,29 @@ from torch import nn
 from torch.utils.data import DataLoader
 
 from src import config
-from src.dataset import class_weights
+from src.dataset import weights_from_labels
 from src.training import count_params, plot_history, run_epoch, save_history, set_seed
 
 from .mel_dataset import SERDataset
-from .models import build_model
+from .models import MODELS, build_model
 
 
 def train(args):
     set_seed(config.SEED)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    run = args.run_name or args.model
+    run = args.run_name or (f"{args.model}_crema" if args.crema else args.model)
     for d in (config.CHECKPOINT_DIR, config.LOG_DIR, config.FIGURE_DIR):
         d.mkdir(parents=True, exist_ok=True)
     last_path = config.CHECKPOINT_DIR / f"{run}_last.pt"
     best_path = config.CHECKPOINT_DIR / f"{run}_best.pt"
 
-    train_loader = DataLoader(SERDataset("train", augment=not args.no_augment),
-                              batch_size=args.batch_size, shuffle=True)
-    val_loader = DataLoader(SERDataset("val"), batch_size=64)
+    train_set = SERDataset("train", augment=not args.no_augment,
+                           sources=("ravdess", "crema") if args.crema else ("ravdess",))
+    train_loader = DataLoader(train_set, batch_size=args.batch_size, shuffle=True)
+    val_loader = DataLoader(SERDataset("val"), batch_size=64)  # val stays RAVDESS, so runs compare with each other
 
     model = build_model(args.model).to(device)
-    loss_fn = nn.CrossEntropyLoss(weight=class_weights().to(device))
+    loss_fn = nn.CrossEntropyLoss(weight=weights_from_labels(train_set.labels).to(device))
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=config.WEIGHT_DECAY)
     scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="min", factor=0.5, patience=4)
 
@@ -94,10 +96,11 @@ def train(args):
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--model", choices=["cnn", "cnn_lstm"], required=True)
+    p.add_argument("--model", choices=list(MODELS), required=True)
     p.add_argument("--epochs", type=int, default=config.MAX_EPOCHS)
     p.add_argument("--batch-size", type=int, default=config.BATCH_SIZE)
     p.add_argument("--lr", type=float, default=config.LR)
+    p.add_argument("--crema", action="store_true", help="also train on CREMA-D (python -m legacy.features crema first)")
     p.add_argument("--no-augment", action="store_true", help="turn off time shift and SpecAugment")
     p.add_argument("--resume", action="store_true", help="continue from <run>_last.pt")
     p.add_argument("--run-name", help="name for logs and checkpoints (default: model name)")
